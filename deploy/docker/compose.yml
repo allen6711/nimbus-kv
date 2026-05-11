@@ -1,0 +1,56 @@
+services:
+  nimbus-1:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    container_name: nimbus-1
+    command:
+      - --data-dir=/data
+      - --port=7070
+      - --node-id=node-1
+      - --peers=nimbus-2:7070,nimbus-3:7070
+    ports:
+      - "7071:7070"
+    volumes:
+      - nimbus-1-data:/data
+    networks: [nimbus]
+
+  nimbus-2:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    container_name: nimbus-2
+    command:
+      - --data-dir=/data
+      - --port=7070
+      - --node-id=node-2
+      - --peers=nimbus-1:7070,nimbus-3:7070
+    ports:
+      - "7072:7070"
+    volumes:
+      - nimbus-2-data:/data
+    networks: [nimbus]
+
+  nimbus-3:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    container_name: nimbus-3
+    command:
+      - --data-dir=/data
+      - --port=7070
+      - --node-id=node-3
+      - --peers=nimbus-1:7070,nimbus-2:7070
+    ports:
+      - "7073:7070"
+    volumes:
+      - nimbus-3-data:/data
+    networks: [nimbus]
+
+networks:
+  nimbus:
+
+volumes:
+  nimbus-1-data:
+  nimbus-2-data:
+  nimbus-3-data:

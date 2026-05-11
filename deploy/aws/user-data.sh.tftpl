@@ -1,0 +1,24 @@
+#!/bin/bash
+# Bootstrap a Nimbus-KV node on Amazon Linux 2023.
+set -euo pipefail
+
+# Install Docker.
+dnf install -y docker
+systemctl enable --now docker
+
+# Pull and run the nimbus-kv image (replace with your registry in CI).
+IMAGE="${IMAGE_URI:-public.ecr.aws/your-account/nimbus-kv:latest}"
+docker pull "$IMAGE"
+
+mkdir -p /var/lib/nimbus
+
+docker run -d \
+  --name nimbus \
+  --restart unless-stopped \
+  -p 7070:7070 \
+  -v /var/lib/nimbus:/data \
+  "$IMAGE" \
+  --data-dir=/data \
+  --port=7070 \
+  --node-id=${node_id} \
+  --peers=${peers}

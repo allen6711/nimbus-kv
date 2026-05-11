@@ -1,0 +1,26 @@
+# binaries
+bin/
+*.exe
+
+# local data
+data/
+*.sst
+wal
+wal-*
+
+# Go
+*.test
+*.out
+coverage.txt
+
+# editor
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# terraform
+deploy/aws/.terraform/
+deploy/aws/*.tfstate
+deploy/aws/*.tfstate.backup
+deploy/aws/.terraform.lock.hcl

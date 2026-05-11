@@ -1,0 +1,65 @@
+# StatefulSet because each node has stable identity (node-0, node-1, node-2)
+# and persistent storage. Headless service gives stable DNS for peer discovery.
+apiVersion: v1
+kind: Service
+metadata:
+  name: nimbus
+  labels: { app: nimbus-kv }
+spec:
+  clusterIP: None      # headless: pods get DNS like nimbus-0.nimbus.default.svc
+  selector: { app: nimbus-kv }
+  ports:
+    - name: http
+      port: 7070
+      targetPort: 7070
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nimbus
+spec:
+  serviceName: nimbus
+  replicas: 3
+  selector:
+    matchLabels: { app: nimbus-kv }
+  template:
+    metadata:
+      labels: { app: nimbus-kv }
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: nimbus
+          image: nimbus-kv:latest
+          imagePullPolicy: IfNotPresent
+          args:
+            - --data-dir=/data
+            - --port=7070
+            - --node-id=$(POD_NAME)
+            - --peers=nimbus-0.nimbus:7070,nimbus-1.nimbus:7070,nimbus-2.nimbus:7070
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+          ports:
+            - name: http
+              containerPort: 7070
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet: { path: /healthz, port: 7070 }
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 7070 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "200m", memory: "256Mi" }
+            limits:   { cpu: "1",    memory: "1Gi" }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 10Gi

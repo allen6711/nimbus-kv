@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: true
+      - name: Vet
+        run: go vet ./...
+      - name: Gofmt
+        run: |
+          fmt=$(gofmt -l .)
+          if [ -n "$fmt" ]; then
+            echo "$fmt"
+            echo "::error::Run 'gofmt -w .'"
+            exit 1
+          fi
+      - name: Unit tests
+        run: go test -race -count=1 ./internal/...
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.22", cache: true }
+      - name: Build binaries
+        run: |
+          mkdir -p bin
+          go build -o bin/nimbus-server ./cmd/nimbus-server
+          go build -o bin/nimbus-cli    ./cmd/nimbus-cli
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nimbus-binaries
+          path: bin/
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t nimbus-kv:ci -f deploy/docker/Dockerfile .
+      - name: Compose smoke test
+        run: |
+          docker compose -f deploy/docker/compose.yml up -d --build
+          sleep 5
+          for port in 7071 7072 7073; do
+            curl -fsS "http://localhost:$port/healthz" || exit 1
+          done
+          docker compose -f deploy/docker/compose.yml down -v
